@@ -1,0 +1,622 @@
+<!DOCTYPE html>
+<html lang="bg">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#5c6b22">
+<title>QR студио</title>
+<meta name="description" content="Създай QR код за линк, песен, снимки, контакт, карта или съобщение.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="QR студио">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: friendly mobile app — thumb-first, big targets, nothing fiddly.
+   IDEA: a sticker sheet — the live QR is a peel-off label on an olive band.
+   PICTURE: the QR sticker itself, large, at the top of the screen.
+   COLOUR and TYPE: olive-green band and accent, white cards, near-black ink; Manrope.
+   LAYOUT: phone: band+sticker, scrolling type chips, cards, fixed bottom action bar; wide: two columns. */
+:root{color-scheme:light dark;--bg:light-dark(#f3f3ee,#0f110c);--card:light-dark(#ffffff,#1a1d15);--ink:light-dark(#15170f,#eff1e8);--mute:light-dark(#666b5a,#a0a693);--line:light-dark(#e2e4d8,#2a2f22);--field:light-dark(#f5f6f0,#121510);--acc:#5c6b22;--accHi:light-dark(#5c6b22,#a9bb5a);--acc2:light-dark(#eef1dc,#262c16);--ok:#3f8f3a;--bad:#d4463a;--r:20px}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Manrope,system-ui,sans-serif;overflow-x:clip;padding-bottom:calc(96px + env(safe-area-inset-bottom))}
+button,input,select,textarea{font:inherit;color:inherit}
+.band{background:linear-gradient(160deg,#6d7d2c 0%,#56651f 65%,#424e16 100%);color:#fff;padding:calc(14px + env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 150px max(16px,env(safe-area-inset-left));border-radius:0 0 32px 32px}
+.top{display:flex;align-items:center;gap:10px;max-width:1120px;margin:0 auto 16px}
+.logo{width:34px;height:34px;border-radius:10px;background:#fff;display:grid;place-items:center}
+.top h1{font-size:20px;margin:0;font-weight:800}
+.top p{margin:0 0 0 auto;font-size:13px;opacity:.85}
+.shell{max-width:1120px;margin:0 auto;display:grid;gap:16px;padding:0 max(16px,env(safe-area-inset-left))}
+.preview{position:relative;z-index:1;margin-top:-140px}
+.sticker{background:#fff;border-radius:26px;padding:14px;box-shadow:0 24px 50px -20px rgba(40,50,10,.55);width:min(100%,360px);margin:0 auto}
+.sticker canvas{display:block;width:100%;height:auto;border-radius:14px}
+.payload{font-size:13px;color:var(--mute);margin:10px auto 0;text-align:center;overflow-wrap:anywhere;max-width:340px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.err{color:var(--bad);font-weight:700;font-size:14px;margin:8px 0 0;text-align:center;display:none}
+.tabs{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:none;padding:2px 2px 4px;margin:0 -2px}
+.tabs::-webkit-scrollbar{display:none}
+.tabs button{flex:none;scroll-snap-align:start;border:1.5px solid var(--line);background:var(--card);border-radius:16px;min-width:82px;min-height:64px;display:grid;justify-items:center;align-content:center;gap:3px;font-size:12.5px;font-weight:700;color:var(--mute);cursor:pointer;padding:0 10px;transition:background .2s,color .2s}
+.tabs svg,.ico{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.tabs button[aria-selected=true]{background:var(--acc);border-color:var(--acc);color:#fff;box-shadow:0 6px 14px -6px rgba(92,107,34,.8)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:18px}
+.card h2{font-size:17px;margin:0 0 12px;font-weight:800;display:flex;align-items:center;justify-content:space-between;gap:8px}
+label.l{display:block;font-weight:700;font-size:14px;margin:14px 0 6px}
+label.l:first-child{margin-top:0}
+input[type=text],input[type=url],input[type=tel],input[type=email],textarea{width:100%;font-size:16px;background:var(--field);border:1.5px solid transparent;border-radius:14px;padding:13px 14px;min-height:52px;transition:border-color .15s}
+input:focus,textarea:focus{outline:none;border-color:var(--acc);background:var(--card)}
+button:focus-visible,.drop:focus-visible{outline:3px solid var(--accHi);outline-offset:2px}
+textarea{min-height:100px;resize:vertical}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:0 12px}
+.field{position:relative}
+.field .paste{position:absolute;right:6px;top:6px;bottom:6px;border:0;border-radius:10px;background:var(--acc2);color:var(--accHi);font-weight:800;font-size:14px;padding:0 12px;cursor:pointer}
+.field input{padding-right:96px}
+.hint{font-size:13.5px;color:var(--mute);margin:8px 0 0}
+.note{background:var(--acc2);border-radius:14px;padding:12px 14px;font-size:14px;margin-top:14px;line-height:1.45}
+.pills{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+.pills::-webkit-scrollbar{display:none}
+.pill{flex:none;border:1.5px solid var(--line);background:var(--field);border-radius:999px;min-height:44px;padding:0 16px;font-weight:700;font-size:14px;cursor:pointer}
+.pill[aria-pressed=true]{border-color:var(--acc);background:var(--acc2);color:var(--accHi)}
+.drop{display:flex;align-items:center;gap:14px;border:2px dashed var(--line);border-radius:18px;padding:14px;cursor:pointer;min-height:84px;background:var(--field)}
+.drop.over{border-color:var(--acc);background:var(--acc2)}
+.drop.busy{opacity:.6;pointer-events:none}
+.drop .ic{flex:none;width:56px;height:56px;border-radius:14px;background:var(--acc2);display:grid;place-items:center;overflow:hidden;color:var(--accHi)}
+.drop .ic img{width:100%;height:100%;object-fit:cover;display:none}
+.drop.has .ic img{display:block}.drop.has .ic svg{display:none}
+.drop b{display:block;font-size:15px}.drop span{font-size:13.5px;color:var(--mute)}
+.thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(72px,1fr));gap:8px;margin-top:12px}
+.thumbs:empty{display:none}
+.th{position:relative;aspect-ratio:1;border-radius:14px;overflow:hidden;background:var(--field)}
+.th img{width:100%;height:100%;object-fit:cover;display:block}
+.th button{position:absolute;top:4px;right:4px;width:30px;height:30px;border-radius:50%;border:0;background:rgba(0,0,0,.6);color:#fff;font-size:18px;line-height:1;cursor:pointer}
+.th span{position:absolute;left:5px;bottom:4px;background:rgba(0,0,0,.6);color:#fff;font-size:11px;font-weight:700;border-radius:6px;padding:1px 6px}
+.or{display:flex;align-items:center;gap:10px;color:var(--mute);font-size:13px;margin:16px 0 4px}
+.or::before,.or::after{content:"";flex:1;height:1px;background:var(--line)}
+.colors{display:flex;gap:10px;flex-wrap:wrap}
+.sw{width:44px;height:44px;border-radius:50%;border:3px solid var(--card);box-shadow:0 0 0 1.5px var(--line);cursor:pointer;padding:0}
+.sw[aria-pressed=true]{box-shadow:0 0 0 2.5px var(--accHi)}
+.sw.custom{background:conic-gradient(#f43,#fc3,#3c6,#3cf,#63f,#f3c,#f43);position:relative;overflow:hidden}
+.sw.custom input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
+.shapes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.shape{border:1.5px solid var(--line);background:var(--field);border-radius:14px;min-height:64px;cursor:pointer;display:grid;justify-items:center;align-content:center;gap:4px;font-size:13px;font-weight:700}
+.shape svg{width:26px;height:26px;fill:currentColor}
+.shape[aria-pressed=true]{border-color:var(--acc);background:var(--acc2);color:var(--accHi)}
+.tpls{display:flex;gap:10px;overflow-x:auto;scrollbar-width:none;padding:2px 2px 6px;margin:0 -2px}
+.tpls::-webkit-scrollbar{display:none}
+.tpl{flex:none;width:96px;border:1.5px solid var(--line);background:var(--field);border-radius:16px;padding:8px;cursor:pointer;display:grid;gap:6px;justify-items:center;font-size:12px;font-weight:700;text-align:center;line-height:1.2}
+.tpl[aria-pressed=true]{border-color:var(--acc);background:var(--acc2);color:var(--accHi)}
+.mini{width:56px;border-radius:8px;padding:4px 4px 0;background:var(--ink)}
+.mini i{display:block;aspect-ratio:1;border-radius:4px;background:repeating-conic-gradient(var(--ink) 0 25%,var(--card) 0 50%) 0 0/12px 12px;border:4px solid var(--card)}
+.mini b{display:block;height:12px}
+.mini.none{background:none;padding:0}.mini.none b{display:none}
+.rowx{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px;flex-wrap:wrap}
+input[type=range]{width:100%;accent-color:var(--acc);min-height:44px}
+.toggle{display:flex;align-items:center;gap:10px;font-weight:600;font-size:15px;cursor:pointer;min-height:44px}
+.toggle input{width:22px;height:22px;accent-color:var(--acc)}
+.ghost{background:none;border:0;color:var(--bad);font-weight:700;font-size:14px;cursor:pointer;min-height:44px;padding:0}
+.hist{display:flex;gap:10px;overflow-x:auto;scrollbar-width:none;padding-bottom:4px}
+.hist::-webkit-scrollbar{display:none}
+.hi{flex:none;width:104px;position:relative}
+.hi>button:first-child{width:100%;border:1.5px solid var(--line);background:var(--field);border-radius:16px;padding:8px;cursor:pointer;display:grid;gap:6px;text-align:left}
+.hi img{width:100%;aspect-ratio:1;object-fit:contain;border-radius:10px;background:#fff;display:block}
+.hi b{font-size:12px;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.hi small{font-size:11px;color:var(--mute)}
+.hi .x{position:absolute;top:-6px;right:-6px;width:30px;height:30px;border-radius:50%;border:2px solid var(--card);background:var(--ink);color:var(--card);font-size:16px;line-height:1;cursor:pointer}
+.empty{color:var(--mute);font-size:14px;margin:0}
+.bar{position:fixed;left:0;right:0;bottom:0;z-index:5;background:color-mix(in srgb,var(--card) 88%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid var(--line);padding:10px max(12px,env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+.bar .in{max-width:560px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1fr) 56px 56px;gap:8px}
+.btn{min-height:56px;border-radius:16px;border:1.5px solid var(--line);background:var(--card);font-weight:800;font-size:16px;cursor:pointer;display:grid;place-items:center;gap:2px;padding:0 10px}
+.btn.main{background:var(--acc);border-color:var(--acc);color:#fff;display:flex;justify-content:center;gap:10px;box-shadow:0 10px 20px -10px rgba(92,107,34,.9)}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.btn small{font-size:10.5px;font-weight:700;line-height:1}
+.toast{position:fixed;left:50%;bottom:calc(92px + env(safe-area-inset-bottom));transform:translate(-50%,20px);background:#15170f;color:#fff;padding:11px 16px;border-radius:14px;font-size:14px;font-weight:600;opacity:0;pointer-events:none;z-index:9;width:max-content;max-width:calc(100vw - 32px);text-align:center;transition:opacity .2s,transform .2s}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+.hide{display:none!important}
+@media(min-width:880px){
+  .band{padding-bottom:14px;border-radius:0}
+  .shell{grid-template-columns:minmax(0,1fr) 400px;align-items:start;gap:24px;margin-top:24px}
+  .preview{grid-column:2;grid-row:1/span 5;position:sticky;top:20px;margin:0}
+  .sticker{width:100%}
+  body{padding-bottom:24px}
+  .bar{position:static;background:none;backdrop-filter:none;border:0;padding:16px 0 0}
+  .bar .in{max-width:none}
+  .toast{bottom:24px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<div id="app">
+<header class="band">
+  <div class="top">
+    <div class="logo"><svg width="20" height="20" viewBox="0 0 20 20"><g fill="#5c6b22"><rect x="1" y="1" width="7" height="7" rx="2"/><rect x="12" y="1" width="7" height="7" rx="2"/><rect x="1" y="12" width="7" height="7" rx="2"/><rect x="12" y="12" width="3" height="3" rx="1"/><rect x="16" y="16" width="3" height="3" rx="1"/></g></svg></div>
+    <h1>QR студио</h1>
+    <p>Създай · Запази · Сподели</p>
+  </div>
+</header>
+
+<main class="shell">
+  <section class="preview">
+    <div class="sticker"><canvas id="cv" width="1024" height="1024" aria-label="QR код"></canvas></div>
+    <p class="payload" id="payload"></p>
+    <p class="err" id="err"></p>
+    <div class="bar">
+      <div class="in">
+        <button class="btn main" id="savePng" type="button"><svg class="ico" viewBox="0 0 24 24"><path d="M12 15V3m0 0-4 4m4-4 4 4"/><path d="M5 11v8a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-8"/></svg><span id="mainLbl">Сподели / Запази</span></button>
+        <button class="btn" id="copyImg" type="button" aria-label="Копирай снимката"><svg class="ico" viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="3"/><path d="M5 15V6a3 3 0 0 1 3-3h9"/></svg><small>Копирай</small></button>
+        <button class="btn" id="saveSvg" type="button" aria-label="Запази за печат"><svg class="ico" viewBox="0 0 24 24"><path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="7" rx="1"/></svg><small>Печат</small></button>
+      </div>
+    </div>
+  </section>
+
+  <nav class="tabs" role="tablist" id="tabs">
+    <button role="tab" data-t="link" aria-selected="true"><svg viewBox="0 0 24 24"><path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg>Линк</button>
+    <button role="tab" data-t="photo" aria-selected="false"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></svg>Снимки</button>
+    <button role="tab" data-t="song" aria-selected="false"><svg viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>Песен</button>
+    <button role="tab" data-t="contact" aria-selected="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Контакт</button>
+    <button role="tab" data-t="map" aria-selected="false"><svg viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-12a7 7 0 0 1 14 0c0 5.8-7 12-7 12z"/><circle cx="12" cy="9" r="2.5"/></svg>Карта</button>
+    <button role="tab" data-t="msg" aria-selected="false"><svg viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 21l1.9-5.4A8 8 0 1 1 21 12z"/></svg>Съобщение</button>
+    <button role="tab" data-t="text" aria-selected="false"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Текст</button>
+  </nav>
+
+  <section class="card">
+    <div data-p="link">
+      <label class="l" for="link">Адрес на страницата</label>
+      <div class="field"><input type="url" id="link" inputmode="url" placeholder="напр. facebook.com/..." autocomplete="off" autocapitalize="off"><button class="paste" type="button" data-for="link">Постави</button></div>
+      <p class="hint">Може и без „https://“ — добавяме го сами.</p>
+    </div>
+
+    <div data-p="photo" class="hide">
+      <label class="l" for="photo">Линк към снимка или албум</label>
+      <div class="field"><input type="url" id="photo" inputmode="url" placeholder="https://www.icloud.com/sharedalbum/..." autocomplete="off" autocapitalize="off"><button class="paste" type="button" data-for="photo">Постави</button></div>
+      <div class="note"><b>Как да вземеш линк:</b><br>
+        <b>iPhone (Снимки):</b> избери снимките → Сподели → „Копирай връзката към iCloud“.<br>
+        <b>Google Photos:</b> избери снимките → Сподели → „Създай връзка“.<br>
+        Постави линка тук — кодът ще отваря снимките.</div>
+    </div>
+
+    <div data-p="song" class="hide">
+      <label class="l" for="song">Линк към песента или име</label>
+      <div class="field"><input type="text" id="song" placeholder="Линк или „Изпълнител – Песен“" autocomplete="off"><button class="paste" type="button" data-for="song">Постави</button></div>
+      <p class="hint">Ако напишеш име, кодът ще отвори търсене в:</p>
+      <div class="pills" id="svc" style="margin-top:8px">
+        <button class="pill" type="button" data-s="yt" aria-pressed="true">YouTube</button>
+        <button class="pill" type="button" data-s="sp" aria-pressed="false">Spotify</button>
+        <button class="pill" type="button" data-s="ytm" aria-pressed="false">YT Music</button>
+        <button class="pill" type="button" data-s="am" aria-pressed="false">Apple Music</button>
+      </div>
+      <input type="hidden" id="songSvc" value="yt">
+    </div>
+
+    <div data-p="contact" class="hide">
+      <div class="two">
+        <div><label class="l" for="cFirst">Име</label><input type="text" id="cFirst" autocomplete="off"></div>
+        <div><label class="l" for="cLast">Фамилия</label><input type="text" id="cLast" autocomplete="off"></div>
+      </div>
+      <label class="l" for="cPhone">Телефон</label><input type="tel" id="cPhone" inputmode="tel" placeholder="+359 88 123 4567" autocomplete="off">
+      <label class="l" for="cEmail">Имейл</label><input type="email" id="cEmail" inputmode="email" autocomplete="off" autocapitalize="off">
+      <div class="two">
+        <div><label class="l" for="cOrg">Фирма</label><input type="text" id="cOrg" autocomplete="off"></div>
+        <div><label class="l" for="cWeb">Сайт</label><input type="url" id="cWeb" inputmode="url" autocomplete="off" autocapitalize="off"></div>
+      </div>
+      <p class="hint">При сканиране телефонът предлага „Запиши контакта“.</p>
+    </div>
+
+    <div data-p="map" class="hide">
+      <label class="l" for="map">Адрес, място или линк от Google Maps</label>
+      <div class="field"><input type="text" id="map" placeholder="напр. НДК, София" autocomplete="off"><button class="paste" type="button" data-for="map">Постави</button></div>
+      <p class="hint">Кодът отваря мястото в Google Maps — с упътване до него.</p>
+    </div>
+
+    <div data-p="msg" class="hide">
+      <div class="pills" id="via">
+        <button class="pill" type="button" data-v="wa" aria-pressed="true">WhatsApp</button>
+        <button class="pill" type="button" data-v="sms" aria-pressed="false">SMS</button>
+      </div>
+      <input type="hidden" id="mVia" value="wa">
+      <label class="l" for="mPhone">До телефон</label><input type="tel" id="mPhone" inputmode="tel" placeholder="0888 123 456" autocomplete="off">
+      <label class="l" for="mText">Готово съобщение</label><textarea id="mText" placeholder="напр. Здравей! Искам да запазя маса за двама."></textarea>
+      <p class="hint">Който сканира, вижда съобщението готово — остава само да натисне „Изпрати“.</p>
+    </div>
+
+    <div data-p="text" class="hide">
+      <label class="l" for="text">Текст или съобщение</label>
+      <textarea id="text" placeholder="Напиши нещо…"></textarea>
+      <p class="hint">Телефонът ще покаже текста при сканиране.</p>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Шаблон</h2>
+    <div class="tpls" id="tpls"></div>
+    <label class="l" for="cap">Надпис</label>
+    <input type="text" id="cap" maxlength="36" placeholder="напр. Сканирай ме!">
+    <input type="hidden" id="frame" value="banner">
+  </section>
+
+  <section class="card">
+    <h2>Дизайн</h2>
+    <label class="l">Цвят</label>
+    <div class="colors" id="colors"></div>
+    <input type="hidden" id="fg" value="#15170f"><input type="hidden" id="bg" value="#ffffff">
+
+    <label class="l">Форма на точките</label>
+    <div class="shapes" id="shapes">
+      <button class="shape" type="button" data-v="square" aria-pressed="true"><svg viewBox="0 0 26 26"><rect x="2" y="2" width="10" height="10"/><rect x="14" y="14" width="10" height="10"/><rect x="14" y="2" width="10" height="10" opacity=".35"/></svg>Квадрати</button>
+      <button class="shape" type="button" data-v="round" aria-pressed="false"><svg viewBox="0 0 26 26"><rect x="2" y="2" width="10" height="10" rx="3.5"/><rect x="14" y="14" width="10" height="10" rx="3.5"/><rect x="14" y="2" width="10" height="10" rx="3.5" opacity=".35"/></svg>Заоблени</button>
+      <button class="shape" type="button" data-v="dot" aria-pressed="false"><svg viewBox="0 0 26 26"><circle cx="7" cy="7" r="5"/><circle cx="19" cy="19" r="5"/><circle cx="19" cy="7" r="5" opacity=".35"/></svg>Кръгчета</button>
+    </div>
+    <input type="hidden" id="style" value="round">
+
+    <label class="l">Снимка в средата на кода</label>
+    <div class="drop" id="drop" tabindex="0" role="button" aria-label="Избери снимка за средата">
+      <div class="ic"><img id="thumb" alt=""><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg></div>
+      <div><b id="dropTitle">Добави снимка или лого</b><span id="dropTxt">Показва се в центъра на кода</span></div>
+    </div>
+    <input type="file" id="file" accept="image/*" class="hide">
+    <div id="logoOpts" class="hide">
+      <label class="l" for="lsize">Размер</label>
+      <input type="range" id="lsize" min="12" max="28" value="22">
+      <div class="rowx">
+        <label class="toggle"><input type="checkbox" id="lround" checked> Кръгла</label>
+        <button class="ghost" id="lclear" type="button">Премахни</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Последни кодове <button class="ghost hide" id="histClear" type="button">Изчисти</button></h2>
+    <div class="hist" id="hist"></div>
+    <p class="empty" id="histEmpty">Кодовете, които запазиш или копираш, ще се появят тук.</p>
+  </section>
+</main>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const cv = $('cv'), ctx = cv.getContext('2d');
+const TABS = {link:'Линк',photo:'Снимки',song:'Песен',contact:'Контакт',map:'Карта',msg:'Съобщение',text:'Текст'};
+let tab = 'link', logo = null, logoData = null, lastMatrix = null, lastPayload = '';
+const fields = ['link','song','songSvc','photo','text','cFirst','cLast','cPhone','cEmail','cOrg','cWeb','map','mVia','mPhone','mText','fg','bg','style','cap','frame','lsize','lround'];
+const PALETTE = [['#15170f','#ffffff'],['#5c6b22','#ffffff'],['#1f5e46','#ffffff'],['#9c2f2f','#ffffff'],['#6a3d8f','#ffffff'],['#ffffff','#15170f'],['#3a4214','#f2efd9']];
+const TPL = [['none','Без рамка',''],['banner','Сканирай ме','Сканирай ме!'],['banner','Нашата песен','Нашата песен ♥'],['banner','Снимки','Снимки от партито'],['banner','Меню','Сканирай за менюто'],['banner','Контакт','Запиши контакта ми'],['banner','Пиши ми','Пиши ми'],['banner','Как да стигнеш','Как да стигнеш до нас']];
+const ls = {
+  get(k){ try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch(e){ return null; } },
+  set(k,v){ try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch(e){ return false; } }
+};
+const esc = s => String(s).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[ch]);
+
+function normUrl(s){ s = s.trim(); if(!s) return ''; if(/^[a-z][a-z0-9+.-]*:/i.test(s)) return s; return 'https://' + s; }
+function looksUrl(s){ return /^(https?:\/\/|www\.)|^[^\s]+\.[a-z]{2,}(\/|$)/i.test(s.trim()); }
+function intlPhone(p){ let d = p.replace(/[^\d+]/g,''); if(d.startsWith('+')) return d.slice(1); if(d.startsWith('00')) return d.slice(2); if(d.startsWith('0')) return '359' + d.slice(1); return d; }
+function vEsc(s){ return s.trim().replace(/\\/g,'\\\\').replace(/\n/g,'\\n').replace(/([,;])/g,'\\$1'); }
+
+function payload(){
+  const v = id => $(id).value.trim();
+  if(tab==='link') return normUrl(v('link'));
+  if(tab==='photo') return normUrl(v('photo'));
+  if(tab==='text') return v('text');
+  if(tab==='song'){
+    const s = v('song'); if(!s) return '';
+    if(looksUrl(s)) return normUrl(s);
+    return ({yt:'https://www.youtube.com/results?search_query=',ytm:'https://music.youtube.com/search?q=',sp:'https://open.spotify.com/search/',am:'https://music.apple.com/search?term='})[$('songSvc').value] + encodeURIComponent(s);
+  }
+  if(tab==='contact'){
+    const f=v('cFirst'), l=v('cLast'), ph=v('cPhone'), em=v('cEmail'), org=v('cOrg'), web=v('cWeb');
+    if(!(f||l||ph||em)) return '';
+    const L = ['BEGIN:VCARD','VERSION:3.0','N:'+vEsc(l)+';'+vEsc(f)+';;;','FN:'+vEsc((f+' '+l).trim()||org||ph)];
+    if(ph) L.push('TEL;TYPE=CELL:'+ph.replace(/[^\d+]/g,''));
+    if(em) L.push('EMAIL:'+vEsc(em));
+    if(org) L.push('ORG:'+vEsc(org));
+    if(web) L.push('URL:'+normUrl(web));
+    L.push('END:VCARD'); return L.join('\n');
+  }
+  if(tab==='map'){
+    const s = v('map'); if(!s) return '';
+    if(looksUrl(s)) return normUrl(s);
+    return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(s);
+  }
+  if(tab==='msg'){
+    const ph = v('mPhone'), tx = v('mText'); if(!ph) return '';
+    if($('mVia').value==='sms') return 'SMSTO:+' + intlPhone(ph) + ':' + tx;
+    return 'https://wa.me/' + intlPhone(ph) + (tx ? '?text=' + encodeURIComponent(tx) : '');
+  }
+  return '';
+}
+function describe(){
+  const v = id => $(id).value.trim();
+  if(tab==='contact') return 'Контакт: ' + ((v('cFirst')+' '+v('cLast')).trim() || v('cPhone') || v('cEmail'));
+  if(tab==='msg') return ($('mVia').value==='sms'?'SMS':'WhatsApp') + ' до ' + v('mPhone');
+  if(tab==='map' && !looksUrl(v('map'))) return 'Карта: ' + v('map');
+  return lastPayload;
+}
+
+function matrix(text){
+  if(typeof qrcode === 'undefined') throw new Error('lib');
+  qrcode.stringToBytes = qrcode.stringToBytesFuncs['UTF-8'];
+  const q = qrcode(0, logo ? 'H' : 'M');
+  q.addData(text, 'Byte'); q.make();
+  const n = q.getModuleCount(), m = [];
+  for(let r=0;r<n;r++){ m.push([]); for(let c=0;c<n;c++) m[r].push(q.isDark(r,c)); }
+  return m;
+}
+function isFinder(r,c,n){ return (r<7&&c<7)||(r<7&&c>=n-7)||(r>=n-7&&c<7); }
+function rr(x,y,w,h,r){ ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x,y,w,h,r) : ctx.rect(x,y,w,h); }
+function holeOf(n){ if(!logo) return null; const k=Math.ceil(n*(+$('lsize').value/100)/2)*2+(n%2), a=Math.floor((n-k)/2); return {a,b:a+k}; }
+function layout(){
+  const cap = $('cap').value.trim(), framed = $('frame').value==='banner' && cap;
+  const S = 1024, P = framed ? 44 : 0, B = framed ? 170 : (cap ? 110 : 0);
+  return {S, P, B, cap, framed, W: S+P*2, H: S+P*2+B};
+}
+function fitFont(text, max, maxW){ let fs=max; ctx.font='800 '+fs+'px Manrope, sans-serif'; while(ctx.measureText(text).width > maxW && fs>28){ fs-=2; ctx.font='800 '+fs+'px Manrope, sans-serif'; } return fs; }
+
+const btns = ['savePng','copyImg','saveSvg'];
+function draw(){
+  const text = payload();
+  lastPayload = text;
+  $('payload').textContent = text ? describe() : '';
+  $('err').style.display='none';
+  const fg = $('fg').value, bg = $('bg').value, st = $('style').value, L = layout();
+  cv.width = L.W; cv.height = L.H;
+  ctx.clearRect(0,0,L.W,L.H);
+  if(L.framed){ ctx.fillStyle = fg; rr(0,0,L.W,L.H,64); ctx.fill(); ctx.fillStyle = bg; rr(L.P,L.P,L.S,L.S,40); ctx.fill(); }
+  else { ctx.fillStyle = bg; ctx.fillRect(0,0,L.W,L.H); }
+  ctx.save(); ctx.translate(L.P, L.P);
+  const S = L.S;
+  if(!text){
+    ctx.fillStyle = fg; ctx.globalAlpha=.3; ctx.textAlign='center'; ctx.textBaseline='alphabetic';
+    ctx.font='700 52px Manrope, sans-serif'; ctx.fillText('Попълни полетата', S/2, S/2-10);
+    ctx.font='600 36px Manrope, sans-serif'; ctx.fillText('и кодът ще се появи тук', S/2, S/2+44); ctx.globalAlpha=1;
+    ctx.restore(); drawCaption(L, fg, bg);
+    lastMatrix = null; btns.forEach(b=>$(b).disabled=true); return;
+  }
+  let m;
+  try { m = matrix(text); } catch(e){
+    ctx.restore();
+    $('err').textContent = e.message==='lib' ? 'Библиотеката за QR кодове не се зареди — провери интернета и презареди.' : 'Съдържанието е твърде дълго за един QR код — съкрати го.';
+    $('err').style.display='block'; lastMatrix=null; btns.forEach(b=>$(b).disabled=true); return;
+  }
+  lastMatrix = m; btns.forEach(b=>$(b).disabled=false);
+  const n = m.length, quiet = 4, cell = S/(n+quiet*2), off = quiet*cell, hole = holeOf(n);
+  ctx.fillStyle = fg;
+  for(let r=0;r<n;r++) for(let c=0;c<n;c++){
+    if(!m[r][c] || isFinder(r,c,n)) continue;
+    if(hole && r>=hole.a && r<hole.b && c>=hole.a && c<hole.b) continue;
+    const x = off+c*cell, y = off+r*cell;
+    if(st==='dot'){ ctx.beginPath(); ctx.arc(x+cell/2,y+cell/2,cell*.42,0,Math.PI*2); ctx.fill(); }
+    else if(st==='round'){ rr(x+cell*.06,y+cell*.06,cell*.88,cell*.88,cell*.3); ctx.fill(); }
+    else ctx.fillRect(x,y,cell+.5,cell+.5);
+  }
+  [[0,0],[0,n-7],[n-7,0]].forEach(([r,c])=>{
+    const x=off+c*cell, y=off+r*cell, rad = st==='square'?0:cell*1.6;
+    ctx.fillStyle=fg; rr(x,y,7*cell,7*cell,rad); ctx.fill();
+    ctx.fillStyle=bg; rr(x+cell,y+cell,5*cell,5*cell,rad*.6); ctx.fill();
+    ctx.fillStyle=fg; rr(x+2*cell,y+2*cell,3*cell,3*cell,rad*.5); ctx.fill();
+  });
+  if(hole){
+    const x = off+hole.a*cell, w = (hole.b-hole.a)*cell, pad = cell*.6, round = $('lround').checked;
+    ctx.fillStyle = bg;
+    if(round){ ctx.beginPath(); ctx.arc(x+w/2,x+w/2,w/2,0,Math.PI*2); ctx.fill(); } else { rr(x,x,w,w,cell); ctx.fill(); }
+    ctx.save();
+    const ix=x+pad, iw=w-pad*2;
+    if(round){ ctx.beginPath(); ctx.arc(ix+iw/2,ix+iw/2,iw/2,0,Math.PI*2); } else rr(ix,ix,iw,iw,cell*.8);
+    ctx.clip();
+    const sc = Math.max(iw/logo.width, iw/logo.height), dw=logo.width*sc, dh=logo.height*sc;
+    ctx.drawImage(logo, ix+(iw-dw)/2, ix+(iw-dh)/2, dw, dh);
+    ctx.restore();
+  }
+  ctx.restore();
+  drawCaption(L, fg, bg);
+}
+function drawCaption(L, fg, bg){
+  if(!L.cap) return;
+  ctx.textAlign='center'; ctx.textBaseline='middle';
+  if(L.framed){ ctx.fillStyle = bg; fitFont(L.cap, 76, L.W-120); ctx.fillText(L.cap, L.W/2, L.S + L.P*2 + L.B/2 - 22); }
+  else { ctx.fillStyle = fg; fitFont(L.cap, 60, L.W-120); ctx.fillText(L.cap, L.W/2, L.S + L.B/2 - 30); }
+}
+
+function svgString(){
+  const m = lastMatrix; if(!m) return '';
+  const n = m.length, q = 4, N = n+q*2, u = N/1024, fg=$('fg').value, bg=$('bg').value, st=$('style').value, L = layout(), hole = holeOf(n);
+  const P = L.P*u, W = L.W*u, H = L.H*u;
+  let d='';
+  for(let r=0;r<n;r++) for(let c=0;c<n;c++){
+    if(!m[r][c]||isFinder(r,c,n)) continue;
+    if(hole&&r>=hole.a&&r<hole.b&&c>=hole.a&&c<hole.b) continue;
+    const x=c+q,y=r+q;
+    d += st==='dot' ? '<circle cx="'+(x+.5)+'" cy="'+(y+.5)+'" r=".42"/>' : st==='round' ? '<rect x="'+(x+.06)+'" y="'+(y+.06)+'" width=".88" height=".88" rx=".3"/>' : '<rect x="'+x+'" y="'+y+'" width="1.02" height="1.02"/>';
+  }
+  const rad = st==='square'?0:1.6;
+  [[0,0],[0,n-7],[n-7,0]].forEach(([r,c])=>{ const x=c+q,y=r+q;
+    d += '<rect x="'+x+'" y="'+y+'" width="7" height="7" rx="'+rad+'"/><rect x="'+(x+1)+'" y="'+(y+1)+'" width="5" height="5" rx="'+rad*.6+'" fill="'+bg+'"/><rect x="'+(x+2)+'" y="'+(y+2)+'" width="3" height="3" rx="'+rad*.5+'"/>'; });
+  let img='';
+  if(hole && logoData){
+    const x=hole.a+q, w=hole.b-hole.a, round=$('lround').checked;
+    img = (round?'<circle cx="'+(x+w/2)+'" cy="'+(x+w/2)+'" r="'+w/2+'" fill="'+bg+'"/>':'<rect x="'+x+'" y="'+x+'" width="'+w+'" height="'+w+'" fill="'+bg+'"/>')
+      + '<clipPath id="lc">'+(round?'<circle cx="'+(x+w/2)+'" cy="'+(x+w/2)+'" r="'+(w/2-.6)+'"/>':'<rect x="'+(x+.6)+'" y="'+(x+.6)+'" width="'+(w-1.2)+'" height="'+(w-1.2)+'" rx=".8"/>')+'</clipPath>'
+      + '<image href="'+logoData+'" x="'+(x+.6)+'" y="'+(x+.6)+'" width="'+(w-1.2)+'" height="'+(w-1.2)+'" preserveAspectRatio="xMidYMid slice" clip-path="url(#lc)"/>';
+  }
+  const back = L.framed ? '<rect width="'+W+'" height="'+H+'" rx="'+64*u+'" fill="'+fg+'"/><rect x="'+P+'" y="'+P+'" width="'+N+'" height="'+N+'" rx="'+40*u+'" fill="'+bg+'"/>' : '<rect width="'+W+'" height="'+H+'" fill="'+bg+'"/>';
+  let capTxt = '';
+  if(L.cap){
+    const fs = (L.framed ? 70 : 56)*u, y = L.framed ? (L.S+L.P*2+L.B/2-22)*u : (L.S+L.B/2-30)*u;
+    capTxt = '<text x="'+W/2+'" y="'+y+'" dominant-baseline="middle" text-anchor="middle" textLength="'+Math.min(W*.85, L.cap.length*fs*.62)+'" lengthAdjust="spacingAndGlyphs" font-family="Manrope, Arial, sans-serif" font-weight="800" font-size="'+fs+'" fill="'+(L.framed?bg:fg)+'">'+esc(L.cap)+'</text>';
+  }
+  return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+W+' '+H+'" width="'+L.W+'" height="'+L.H+'">'+back+'<g transform="translate('+P+' '+P+')"><g fill="'+fg+'">'+d+'</g>'+img+'</g>'+capTxt+'</svg>';
+}
+
+function fname(ext){
+  const map = {photo:'snimki',text:'tekst',contact:'kontakt',map:'karta',msg:'saobshtenie'};
+  const base = map[tab] || (lastPayload.replace(/^https?:\/\/(www\.)?/,'').split(/[/?#]/)[0] || 'qr');
+  return 'qr-' + base.replace(/[^\p{L}\p{N}-]+/gu,'-').slice(0,40).replace(/^-+|-+$/g,'') + '.' + ext;
+}
+function toast(t){ const el=$('toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(()=>el.classList.remove('on'), 3200); }
+
+const canShareFiles = (()=>{ try { return !!(navigator.canShare && navigator.canShare({files:[new File([new Blob(['x'])],'t.png',{type:'image/png'})]})); } catch(e){ return false; } })();
+$('mainLbl').textContent = canShareFiles ? 'Сподели / Запази' : 'Запази';
+function download(filename, blob){
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = filename;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href), 4000);
+  toast('Запазено ✓');
+}
+async function save(filename, blob, preferShare){
+  if(preferShare && canShareFiles){
+    const file = new File([blob], filename, {type: blob.type || 'image/png'});
+    try { await navigator.share({files:[file], title:'QR код'}); return true; }
+    catch(e){ if(e && e.name==='AbortError') return false; }
+  }
+  try { download(filename, blob); return true; } catch(e){ toast('Не можах да запазя — използвай „Копирай“.'); return false; }
+}
+
+// ---------- history ----------
+function snapshot(){ const v = {tab, logoData}; fields.forEach(f=>{ const el=$(f); v[f] = el.type==='checkbox'?el.checked:el.value; }); return v; }
+function thumbOf(){ const c=document.createElement('canvas'), k=200/Math.max(cv.width,cv.height); c.width=Math.round(cv.width*k); c.height=Math.round(cv.height*k); c.getContext('2d').drawImage(cv,0,0,c.width,c.height); return c.toDataURL('image/png'); }
+function addHistory(){
+  if(!lastMatrix) return;
+  let h = ls.get('qrhist') || [];
+  h = h.filter(e=>e.payload!==lastPayload);
+  h.unshift({id:Date.now(), payload:lastPayload, label:describe().slice(0,60), kind:tab, thumb:thumbOf(), state:snapshot()});
+  h = h.slice(0,10);
+  while(h.length && !ls.set('qrhist', h)){ h.pop(); }
+  renderHistory();
+}
+function renderHistory(){
+  const h = ls.get('qrhist') || [];
+  $('hist').innerHTML = h.map(e=>'<div class="hi"><button type="button" data-id="'+e.id+'"><img src="'+esc(e.thumb)+'" alt=""><small>'+esc(TABS[e.kind]||'')+'</small><b>'+esc(e.label)+'</b></button><button class="x" type="button" data-del="'+e.id+'" aria-label="Изтрий">×</button></div>').join('');
+  $('histEmpty').classList.toggle('hide', h.length>0); $('histClear').classList.toggle('hide', !h.length);
+}
+$('hist').addEventListener('click', e=>{
+  const del = e.target.closest('[data-del]'), open = e.target.closest('[data-id]');
+  let h = ls.get('qrhist') || [];
+  if(del){ ls.set('qrhist', h.filter(x=>String(x.id)!==del.dataset.del)); renderHistory(); return; }
+  if(open){ const it = h.find(x=>String(x.id)===open.dataset.id); if(it){ applyState(it.state); window.scrollTo({top:0, behavior:'smooth'}); toast('Кодът е зареден.'); } }
+});
+$('histClear').addEventListener('click', ()=>{ ls.set('qrhist', []); renderHistory(); });
+
+$('savePng').addEventListener('click', ()=>{ addHistory(); cv.toBlob(b=>{ if(b) save(fname('png'), b, true); else toast('Грешка при създаване на снимката.'); }, 'image/png'); });
+$('saveSvg').addEventListener('click', ()=>{ const s=svgString(); if(s){ addHistory(); save(fname('svg'), new Blob([s],{type:'image/svg+xml'})); } });
+$('copyImg').addEventListener('click', async()=>{
+  addHistory();
+  try {
+    const blob = new Promise(r=>cv.toBlob(r,'image/png'));
+    await navigator.clipboard.write([new ClipboardItem({'image/png': blob})]);
+    toast('Копирано — постави в чат или имейл.');
+  } catch(e){
+    try { await navigator.clipboard.writeText(lastPayload); toast('Копирах съдържанието (браузърът не позволи снимка).'); }
+    catch(e2){ toast('Браузърът не позволи копиране — използвай „Запази“.'); }
+  }
+});
+
+// paste buttons
+document.querySelectorAll('.paste').forEach(b=>b.addEventListener('click', async()=>{
+  const inp = $(b.dataset.for);
+  try { const t = await navigator.clipboard.readText(); if(t){ inp.value = t.trim(); update(); return; } } catch(e){}
+  inp.focus(); toast('Задръж в полето и избери „Постави“.');
+}));
+
+// tabs & pill groups
+function setTab(t){
+  tab = t;
+  document.querySelectorAll('#tabs button').forEach(x=>x.setAttribute('aria-selected', x.dataset.t===t));
+  document.querySelectorAll('[data-p]').forEach(p=>p.classList.toggle('hide', p.dataset.p!==t));
+}
+$('tabs').addEventListener('click', e=>{ const b = e.target.closest('button'); if(!b) return; setTab(b.dataset.t); b.scrollIntoView({inline:'nearest', block:'nearest'}); update(); });
+function pillGroup(box, hidden, key){
+  const set = v => { $(hidden).value=v; $(box).querySelectorAll('.pill').forEach(p=>p.setAttribute('aria-pressed', p.dataset[key]===v)); };
+  $(box).addEventListener('click', e=>{ const b=e.target.closest('.pill'); if(!b) return; set(b.dataset[key]); update(); });
+  return set;
+}
+const setSvc = pillGroup('svc','songSvc','s'), setVia = pillGroup('via','mVia','v');
+
+// templates
+function renderTpls(){
+  const fr = $('frame').value, cap = $('cap').value.trim();
+  $('tpls').innerHTML = TPL.map(([f,name,t],i)=>{
+    const on = f==='none' ? fr==='none' : (fr==='banner' && cap===t);
+    return '<button class="tpl" type="button" data-i="'+i+'" aria-pressed="'+on+'"><span class="mini'+(f==='none'?' none':'')+'"><i></i><b></b></span>'+esc(name)+'</button>';
+  }).join('');
+}
+$('tpls').addEventListener('click', e=>{ const b=e.target.closest('.tpl'); if(!b) return; const [f,,t]=TPL[+b.dataset.i]; $('frame').value=f; if(f!=='none') $('cap').value=t; update(); });
+
+// colours
+function renderColors(){
+  const fg=$('fg').value.toLowerCase(), bg=$('bg').value.toLowerCase(), known = PALETTE.some(([f,b])=>f===fg&&b===bg);
+  $('colors').innerHTML = PALETTE.map(([f,b],i)=>'<button class="sw" type="button" data-i="'+i+'" aria-label="Цвят '+(i+1)+'" aria-pressed="'+(f===fg&&b===bg)+'" style="background:linear-gradient(135deg,'+f+' 50%,'+b+' 50%)"></button>').join('')
+    + '<label class="sw custom" aria-label="Друг цвят" aria-pressed="'+!known+'"><input type="color" id="fgPick" value="'+esc(/^#[0-9a-f]{6}$/.test(fg)?fg:'#15170f')+'"></label>';
+  $('fgPick').addEventListener('input', e=>{ $('fg').value=e.target.value; $('bg').value='#ffffff'; draw(); });
+  $('fgPick').addEventListener('change', ()=>update());
+}
+$('colors').addEventListener('click', e=>{ const b=e.target.closest('.sw[data-i]'); if(!b) return; const [f,g]=PALETTE[+b.dataset.i]; $('fg').value=f; $('bg').value=g; update(); });
+
+// shapes
+function setShape(v){ $('style').value=v; document.querySelectorAll('#shapes .shape').forEach(s=>s.setAttribute('aria-pressed', s.dataset.v===v)); }
+$('shapes').addEventListener('click', e=>{ const b=e.target.closest('.shape'); if(!b) return; setShape(b.dataset.v); update(); });
+
+// drop zones
+function dropZone(zone, input, onFiles){
+  zone.addEventListener('click', ()=>input.click());
+  zone.addEventListener('keydown', e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); input.click(); }});
+  input.addEventListener('change', e=>{ onFiles([...e.target.files]); e.target.value=''; });
+  ['dragenter','dragover'].forEach(t=>zone.addEventListener(t, e=>{ e.preventDefault(); zone.classList.add('over'); }));
+  ['dragleave','drop'].forEach(t=>zone.addEventListener(t, e=>{ e.preventDefault(); zone.classList.remove('over'); }));
+  zone.addEventListener('drop', e=>onFiles([...e.dataTransfer.files]));
+}
+
+// centre logo
+function showLogo(){
+  const has = !!logo;
+  $('drop').classList.toggle('has', has); if(has) $('thumb').src = logoData;
+  $('dropTitle').textContent = has ? 'Снимката е добавена' : 'Добави снимка или лого';
+  $('dropTxt').textContent = has ? 'Натисни, за да смениш' : 'Показва се в центъра на кода';
+  $('logoOpts').classList.toggle('hide', !has);
+}
+function loadLogo(data){ if(!data){ logo=null; logoData=null; showLogo(); return; } const im=new Image(); im.onload=()=>{ logo=im; logoData=data; showLogo(); draw(); }; im.src=data; }
+function setLogo(files){
+  const file = files[0];
+  if(!file || !file.type.startsWith('image/')) return toast('Избери файл със снимка.');
+  const u = URL.createObjectURL(file), img = new Image();
+  img.onload = ()=>{
+    const c=document.createElement('canvas'), k=Math.min(1, 400/Math.max(img.width,img.height));
+    c.width=Math.round(img.width*k); c.height=Math.round(img.height*k);
+    c.getContext('2d').drawImage(img,0,0,c.width,c.height); URL.revokeObjectURL(u);
+    const data = c.toDataURL('image/jpeg', .9);
+    const sm = new Image(); sm.onload=()=>{ logo=sm; logoData=data; showLogo(); update(); }; sm.src=data;
+  };
+  img.onerror = ()=>{ URL.revokeObjectURL(u); toast('Тази снимка не може да се отвори.'); };
+  img.src = u;
+}
+dropZone($('drop'), $('file'), setLogo);
+$('lclear').addEventListener('click', ()=>{ loadLogo(null); update(); });
+
+
+// state
+function applyState(s){
+  fields.forEach(f=>{ if(s[f]!==undefined && s[f]!==null){ const el=$(f); if(el.type==='checkbox') el.checked=s[f]; else el.value=s[f]; } });
+  setTab(TABS[s.tab] ? s.tab : 'link');
+  setSvc($('songSvc').value || 'yt'); setVia($('mVia').value || 'wa'); setShape($('style').value || 'round');
+  loadLogo(s.logoData || null);
+  update();
+}
+function update(){
+  draw(); renderColors(); renderTpls();
+  ls.set('qrstudio', snapshot());
+}
+let t; document.addEventListener('input', e=>{ if(e.target.type==='file' || e.target.id==='fgPick') return; clearTimeout(t); t=setTimeout(update, 120); });
+
+const saved = ls.get('qrstudio');
+if(saved) applyState(saved);
+else { $('link').value = 'https://github.com'; $('cap').value = 'Сканирай ме!'; applyState({}); }
+renderHistory();
+if(document.fonts) document.fonts.ready.then(draw);
+if('serviceWorker' in navigator && location.protocol==='https:') navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
